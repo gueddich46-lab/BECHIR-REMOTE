@@ -20,9 +20,9 @@ sealed class RemoteForm:Form {
  readonly Label status=new(){Text="Stopped — no remote access",AutoSize=true,ForeColor=Color.LightSkyBlue};
  readonly PictureBox qr=new(){Width=300,Height=300,SizeMode=PictureBoxSizeMode.Zoom,BackColor=Color.White,Visible=false};
  CancellationTokenSource? session;TcpListener? listener;TcpClient? client;const int Port=47651;
- public RemoteForm(){Text="BECHIR REMOTE • PC 0.1";ClientSize=new Size(480,575);MinimumSize=new Size(480,575);BackColor=Color.FromArgb(10,23,41);ForeColor=Color.White;Font=new Font("Segoe UI",11);StartPosition=FormStartPosition.CenterScreen;
+ public RemoteForm(){Text="BECHIR REMOTE • PC 0.2";ClientSize=new Size(480,575);MinimumSize=new Size(480,575);BackColor=Color.FromArgb(10,23,41);ForeColor=Color.White;Font=new Font("Segoe UI",11);StartPosition=FormStartPosition.CenterScreen;
  var layout=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(22),AutoScroll=true};Controls.Add(layout);
- layout.Controls.Add(new Label{Text="BECHIR REMOTE",Font=new Font("Segoe UI",24,FontStyle.Bold),ForeColor=Color.LightSkyBlue,AutoSize=true});layout.Controls.Add(new Label{Text="Local, encrypted connection. Select your Wi-Fi IP.",AutoSize=true});layout.Controls.Add(addresses);var buttons=new FlowLayoutPanel{Width=400,Height=45};buttons.Controls.Add(start);buttons.Controls.Add(stop);layout.Controls.Add(buttons);layout.Controls.Add(status);layout.Controls.Add(qr);layout.Controls.Add(new Label{Text="Scan the QR on your phone, then approve on this PC.\nKeep this window open. Stop disconnects immediately.\nNo internet, no accounts, no background service.",AutoSize=true});
+ layout.Controls.Add(new Label{Text="BECHIR REMOTE",Font=new Font("Segoe UI",24,FontStyle.Bold),ForeColor=Color.LightSkyBlue,AutoSize=true});layout.Controls.Add(new Label{Text="Local, encrypted connection. Select your Wi-Fi IP.",AutoSize=true});layout.Controls.Add(addresses);var buttons=new FlowLayoutPanel{Width=400,Height=45};buttons.Controls.Add(start);buttons.Controls.Add(stop);layout.Controls.Add(buttons);layout.Controls.Add(status);layout.Controls.Add(qr);layout.Controls.Add(new Label{Text="Scan the QR on your phone, then approve on this PC.\nYou may minimize this window. Stop or close disconnects immediately.\nNo internet, no accounts, no background service.",AutoSize=true});
  Load+=(_,_)=>RefreshAddresses();start.Click+=async (_,_)=>await StartSession();stop.Click+=(_,_)=>Stop();FormClosing+=(_,_)=>Stop(); }
  static bool Private(IPAddress a){var b=a.GetAddressBytes();return b.Length==4&&(b[0]==10||b[0]==192&&b[1]==168||b[0]==172&&b[1]>=16&&b[1]<=31||b[0]==169&&b[1]==254);}
  void RefreshAddresses(){addresses.Items.Clear();foreach(var nic in NetworkInterface.GetAllNetworkInterfaces()){if(nic.OperationalStatus!=OperationalStatus.Up||nic.NetworkInterfaceType==NetworkInterfaceType.Loopback)continue;foreach(var x in nic.GetIPProperties().UnicastAddresses){if(Private(x.Address))addresses.Items.Add(new Lan(x.Address,x.IPv4Mask,nic.Name));}}if(addresses.Items.Count>0)addresses.SelectedIndex=0;}
@@ -35,21 +35,39 @@ sealed class RemoteForm:Form {
  var server=new TcpListener(lan.IP,Port);listener=server;server.Start(1);
  using(var generator=new QRCodeGenerator())using(var data=generator.CreateQrCode($"BREMOTE1|{lan.IP}|{Port}|{token}|{pin}",QRCodeGenerator.ECCLevel.M))using(var code=new QRCode(data)){qr.Image=code.GetGraphic(5);qr.Visible=true;}
  status.Text="Scan QR within two minutes";using var pairingTimeout=CancellationTokenSource.CreateLinkedTokenSource(ct);pairingTimeout.CancelAfter(TimeSpan.FromMinutes(2));
- using var incoming=await server.AcceptTcpClientAsync(pairingTimeout.Token);client=incoming;server.Stop();if(incoming.Client.RemoteEndPoint is not IPEndPoint ep||!Private(ep.Address)||!lan.Contains(ep.Address))throw new IOException("Not on the local network");incoming.NoDelay=true;
+ using var incoming=await server.AcceptTcpClientAsync(pairingTimeout.Token);ct.ThrowIfCancellationRequested();client=incoming;server.Stop();if(incoming.Client.RemoteEndPoint is not IPEndPoint ep||!Private(ep.Address)||!lan.Contains(ep.Address))throw new IOException("Not on the local network");incoming.NoDelay=true;
  using var tls=new SslStream(incoming.GetStream(),false);using(var authTimeout=CancellationTokenSource.CreateLinkedTokenSource(ct)){authTimeout.CancelAfter(TimeSpan.FromSeconds(10));await tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions{ServerCertificate=cert,EnabledSslProtocols=SslProtocols.Tls12,ClientCertificateRequired=false},authTimeout.Token);}
  using var reader=new StreamReader(tls,new UTF8Encoding(false,true),false,4096,true);using var writer=new StreamWriter(tls,new UTF8Encoding(false),4096,true){AutoFlush=true,NewLine="\n"};string pair=await ReadBounded(reader,80,10,ct);if(!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(pair),Encoding.ASCII.GetBytes("PAIR "+token)))throw new IOException("Invalid QR token");ClearQr();status.Text="Approval requested";
  if(MessageBox.Show(this,"Allow this phone ("+ep.Address+") to control your mouse and keyboard?\nOnly approve your own device.","Approve BECHIR REMOTE",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes||ct.IsCancellationRequested){await writer.WriteLineAsync("NO");return;}await writer.WriteLineAsync("OK");status.Text="Connected: "+ep.Address+" — Stop to disconnect";
- var window=System.Diagnostics.Stopwatch.StartNew();int commands=0;while(!ct.IsCancellationRequested){string line=await ReadBounded(reader,4096,12,ct);if(window.ElapsedMilliseconds>=1000){commands=0;window.Restart();}if(++commands>120)throw new IOException("Rate limit");if(!InputControl.Execute(line))throw new IOException("Invalid or unavailable command");await writer.WriteLineAsync("OK");}
- }catch(OperationCanceledException){}catch(Exception ex){if(!ct.IsCancellationRequested&&session==cts)MessageBox.Show(this,"Connection ended: "+ex.Message,"BECHIR REMOTE",MessageBoxButtons.OK,MessageBoxIcon.Information);}finally{if(session==cts)Stop();}}
+ // The approved session does not depend on the window's visibility or UI message queue.
+ await Task.Run(async ()=>{
+  var window=System.Diagnostics.Stopwatch.StartNew();int commands=0;bool blocked=false;
+  while(!ct.IsCancellationRequested){
+   string line=await ReadBounded(reader,4096,25,ct).ConfigureAwait(false);
+   if(window.ElapsedMilliseconds>=1000){commands=0;window.Restart();}
+   if(++commands>120)throw new IOException("Rate limit");
+   ct.ThrowIfCancellationRequested();
+   string reply="OK";
+   try{if(!InputControl.Execute(line))throw new IOException("Invalid command");}
+   catch(InputBlockedException){reply="BLOCKED";}
+   if(line!="PING"&&(reply=="BLOCKED")!=blocked){
+    blocked=reply=="BLOCKED";string message=blocked?"Connected — Windows blocked input. Try a normal application.":"Connected: "+ep.Address+" — Stop to disconnect";
+    if(!IsDisposed&&IsHandleCreated)try{BeginInvoke(new Action(()=>{if(session==cts)status.Text=message;}));}catch(InvalidOperationException){}
+   }
+   await writer.WriteLineAsync(reply).ConfigureAwait(false);
+  }
+ },ct);
+ }catch(OperationCanceledException){if(session==cts){Stop();status.Text="Session timed out — start pairing again.";}}catch(Exception ex){if(session==cts){Stop();status.Text="Connection ended: "+ex.Message;}}finally{if(session==cts)Stop();}}
  static async Task<string> ReadBounded(StreamReader r,int limit,int seconds,CancellationToken token){using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(TimeSpan.FromSeconds(seconds));var s=new StringBuilder();var c=new char[1];while(s.Length<=limit){if(await r.ReadAsync(c.AsMemory(0,1),timeout.Token)==0)throw new EndOfStreamException();if(c[0]=='\n')return s.ToString().TrimEnd('\r');s.Append(c[0]);}throw new IOException("Message too long");}
 }
+sealed class InputBlockedException:Exception {}
 static class InputControl {
  [StructLayout(LayoutKind.Sequential)]struct INPUT{public uint type;public Data data;}
  [StructLayout(LayoutKind.Explicit)]struct Data{[FieldOffset(0)]public MOUSE mi;[FieldOffset(0)]public KEY ki;}
  [StructLayout(LayoutKind.Sequential)]struct MOUSE{public int dx,dy;public uint mouseData,flags,time;public UIntPtr extra;}
  [StructLayout(LayoutKind.Sequential)]struct KEY{public ushort vk,scan;public uint flags,time;public UIntPtr extra;}
  [DllImport("user32.dll",SetLastError=true)]static extern uint SendInput(uint count,INPUT[] inputs,int size);
- static bool Send(params INPUT[] a)=>SendInput((uint)a.Length,a,Marshal.SizeOf<INPUT>())==a.Length;
+ static bool Send(params INPUT[] a){if(SendInput((uint)a.Length,a,Marshal.SizeOf<INPUT>())!=a.Length)throw new InputBlockedException();return true;}
  static INPUT Mouse(uint flags,int x=0,int y=0,int wheel=0)=>new(){type=0,data=new(){mi=new(){flags=flags,dx=x,dy=y,mouseData=unchecked((uint)wheel)}}};
  static INPUT Key(ushort vk,ushort scan,uint flags)=>new(){type=1,data=new(){ki=new(){vk=vk,scan=scan,flags=flags}}};
  public static bool Execute(string line){if(line=="PING")return true;if(line=="LEFT")return Send(Mouse(2),Mouse(4));if(line=="RIGHT")return Send(Mouse(8),Mouse(16));

@@ -1,4 +1,4 @@
-# BECHIR REMOTE 0.1 — test source
+# BECHIR REMOTE 0.2 — test source
 
 Android + Windows 10/11 x64. Use both devices on the same trusted local Wi-Fi or phone hotspot. No internet is required for operation. Internet is needed to download/build dependencies. The Android app includes a touchpad, left/right click, scroll, text and four keys. The PC app is visible, starts only when explicitly requested, displays a two-minute QR and requires manual approval. One phone per session, ephemeral certificate, pinned TLS 1.2 and random 256-bit token. No background service, shell commands, unattended access or internet relay. Stop on either device to end the session. Android also disconnects when backgrounded.
 
@@ -13,3 +13,6 @@ GitHub Actions builds the Android debug APK and self-contained Windows x64 EXE. 
 
 ## Status
 Test prototype. Physical device tests are required before official release. Debug Android builds and unsigned Windows EXEs may produce installation or SmartScreen warnings. Do not bypass a warning for unknown files.
+
+## 0.2 stability update
+The approved input session runs on a worker thread even when the PC window is minimized. Windows input rejection is reported without ending the TLS session; no elevation or security bypass. Both components should be updated together. Test by minimizing to the taskbar, opening Notepad, moving and typing, then restoring the window and stopping the session.
