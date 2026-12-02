@@ -1,4 +1,4 @@
-name: BECHIR REMOTE 0.2 - Android and Windows test
+name: BECHIR REMOTE 0.3 - Android and Windows test
 on:
   push:
     branches: [main]
@@ -25,7 +25,7 @@ jobs:
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: BECHIR-REMOTE-0.2-Android
+          name: BECHIR-REMOTE-0.3-Android
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
   windows:
@@ -38,7 +38,7 @@ jobs:
       - run: dotnet publish windows/BechirRemote.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out
       - uses: actions/upload-artifact@v4
         with:
-          name: BECHIR-REMOTE-0.2-Windows-x64
+          name: BECHIR-REMOTE-0.3-Windows-x64
           path: out/BECHIR-REMOTE-PC.exe
           if-no-files-found: error
   test-release:
@@ -49,11 +49,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: BECHIR-REMOTE-0.2-Android
+          name: BECHIR-REMOTE-0.3-Android
           path: android
       - uses: actions/download-artifact@v4
         with:
-          name: BECHIR-REMOTE-0.2-Windows-x64
+          name: BECHIR-REMOTE-0.3-Windows-x64
           path: windows
       - name: Publish test files
         env:
@@ -61,11 +61,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          cp android/app-debug.apk BECHIR-REMOTE-0.2.apk
+          cp android/app-debug.apk BECHIR-REMOTE-0.3.apk
           test -s windows/BECHIR-REMOTE-PC.exe
-          if gh release view remote-v0.2-test >/dev/null 2>&1; then
+          if gh release view remote-v0.3-test >/dev/null 2>&1; then
             echo "Test release already exists; not replacing assets."
             exit 0
           fi
-          gh release create remote-v0.2-test BECHIR-REMOTE-0.2.apk windows/BECHIR-REMOTE-PC.exe --target "$GITHUB_SHA" --prerelease --title "BECHIR REMOTE 0.2 Test" --notes "Local encrypted controller for Android and Windows x64. Requires explicit approval on PC. Prototype, not yet device-tested. Android debug APK and unsigned Windows EXE."
+          cp windows/BECHIR-REMOTE-PC.exe BECHIR-REMOTE-PC-0.3.exe
+          gh release create remote-v0.3-test BECHIR-REMOTE-0.3.apk BECHIR-REMOTE-PC-0.3.exe --target "$GITHUB_SHA" --prerelease --title "BECHIR REMOTE 0.3 Test" --notes "Local encrypted controller for Android and Windows x64. Requires explicit approval on PC. Prototype, not yet device-tested. Android debug APK and unsigned Windows EXE."
 

@@ -2,7 +2,7 @@ plugins { id("com.android.application") }
 android {
  namespace = "com.bechir.remote"
  compileSdk = 35
- defaultConfig { applicationId = "com.bechir.remote"; minSdk = 26; targetSdk = 34; versionCode = 2; versionName = "0.2" }
+ defaultConfig { applicationId = "com.bechir.remote"; minSdk = 26; targetSdk = 34; versionCode = 3; versionName = "0.3" }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 configurations.configureEach { resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib:1.8.22", "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22", "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22") }

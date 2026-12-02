@@ -16,3 +16,6 @@ Test prototype. Physical device tests are required before official release. Debu
 
 ## 0.2 stability update
 The approved input session runs on a worker thread even when the PC window is minimized. Windows input rejection is reported without ending the TLS session; no elevation or security bypass. Both components should be updated together. Test by minimizing to the taskbar, opening Notepad, moving and typing, then restoring the window and stopping the session.
+
+## 0.3 stability
+Minimize to a visible notification-area icon (restore/stop menu). Both components show connection errors; PC reports received messages and heartbeat. Ordinary command rejection does not end the session. Text remains in the phone until PC acknowledges it; partial typing is possible if Windows rejects input. Test ordinary Notepad and repeated minimize/restore; no elevated input or lock-screen bypass. Update both components together. Closing PC or leaving the Android app still ends the session.
