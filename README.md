@@ -22,3 +22,6 @@ Minimize to a visible notification-area icon (restore/stop menu). Both component
 
 ## 0.4 protocol stability
 Use both 0.4 files; protocol BREMOTE2 rejects older QR codes. The Windows input worker and heartbeat reader are separate; one outstanding input, no automatic replay or reconnect. A visible taskbar/tray icon stays available. PC shows heartbeat age and input counters; Android shows round-trip time and stores last disconnect reason locally, without text or token. Close all earlier EXEs before starting 0.4. Normal-user control only. Test minimize, restore, idle, Notepad text and intentional disconnect; physical test still required.
+
+## 0.4.1 targeted connection fix
+Prefer the matching local Wi-Fi network for the Android TCP socket, rather than relying on the default route. Preserve the session phase in diagnostics even after closing the socket. PC shows TCP, TLS, QR authorization and approval stages. Keep both devices on the same trusted network and allow the new executable only on private Windows networks if prompted; do not disable the firewall. Compatible BREMOTE2 QR protocol. Physical testing required.
