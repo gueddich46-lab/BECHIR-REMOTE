@@ -19,3 +19,6 @@ The approved input session runs on a worker thread even when the PC window is mi
 
 ## 0.3 stability
 Minimize to a visible notification-area icon (restore/stop menu). Both components show connection errors; PC reports received messages and heartbeat. Ordinary command rejection does not end the session. Text remains in the phone until PC acknowledges it; partial typing is possible if Windows rejects input. Test ordinary Notepad and repeated minimize/restore; no elevated input or lock-screen bypass. Update both components together. Closing PC or leaving the Android app still ends the session.
+
+## 0.4 protocol stability
+Use both 0.4 files; protocol BREMOTE2 rejects older QR codes. The Windows input worker and heartbeat reader are separate; one outstanding input, no automatic replay or reconnect. A visible taskbar/tray icon stays available. PC shows heartbeat age and input counters; Android shows round-trip time and stores last disconnect reason locally, without text or token. Close all earlier EXEs before starting 0.4. Normal-user control only. Test minimize, restore, idle, Notepad text and intentional disconnect; physical test still required.
