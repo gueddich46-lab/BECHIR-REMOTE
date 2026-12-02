@@ -1,1 +1,15 @@
-# BECHIR-REMOTE
+# BECHIR REMOTE 0.1 — test source
+
+Android + Windows 10/11 x64. Use both devices on the same trusted local Wi-Fi or phone hotspot. No internet is required for operation. Internet is needed to download/build dependencies. The Android app includes a touchpad, left/right click, scroll, text and four keys. The PC app is visible, starts only when explicitly requested, displays a two-minute QR and requires manual approval. One phone per session, ephemeral certificate, pinned TLS 1.2 and random 256-bit token. No background service, shell commands, unattended access or internet relay. Stop on either device to end the session. Android also disconnects when backgrounded.
+
+## Build
+GitHub Actions builds the Android debug APK and self-contained Windows x64 EXE. Alternatively run gradle assembleDebug with JDK 17, Gradle 8.9 and Android SDK 35, and dotnet publish windows/BechirRemote.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out on Windows.
+
+## Test
+1. Run the PC program as a normal user. Choose the IP corresponding to the trusted local Wi-Fi network, press Start pairing. If Windows asks about firewall access, allow private networks only. Do not port-forward the service.
+2. Connect Android to the same network, open BECHIR REMOTE and scan QR.
+3. Approve on PC; test movement, buttons and text in Notepad. Elevated apps and secure Windows screens are not controllable by this normal-user prototype.
+4. Stop on PC or phone. Test that remote input ceases. Repeat with a new QR. A new code is required on disconnect.
+
+## Status
+Test prototype. Physical device tests are required before official release. Debug Android builds and unsigned Windows EXEs may produce installation or SmartScreen warnings. Do not bypass a warning for unknown files.
